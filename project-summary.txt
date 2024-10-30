@@ -1,0 +1,160 @@
+# EverQuest-Inspired MUD Project
+
+## Current Project Structure
+```
+mud-llm-eq/
+├── .env                    # API keys and configuration
+├── .gitignore             # Git ignore file
+├── README.md              # Project documentation
+├── requirements.txt       # Python dependencies
+├── setup.py              # Package setup
+├── src/
+│   └── mud_llm_eq/
+│       ├── __init__.py
+│       ├── server.py      # Main WebSocket server
+│       ├── models/
+│       │   ├── __init__.py
+│       │   ├── character.py   # Character class and management
+│       │   ├── combat.py      # Combat system
+│       │   ├── location.py    # Location/zone management
+│       │   ├── npc.py         # NPC definitions
+│       │   └── world.py       # World state management
+│       ├── services/
+│       │   ├── __init__.py
+│       │   └── llm_service.py # LLM integration for DM
+│       ├── utils/
+│       │   ├── __init__.py
+│       │   └── constants.py   # Game constants
+│       └── data/
+│           └── game_data.py   # Static game data (NPCs, items, zones)
+└── examples/
+    ├── simple_client.py   # WebSocket client
+    └── test_llm.py       # LLM testing
+```
+
+## Current Functionality
+1. Core Systems:
+   - WebSocket server/client communication
+   - Character creation and basic attributes
+   - Movement between zones
+   - Basic combat system
+   - Equipment and inventory system
+   - LLM-powered Dungeon Master
+
+2. Commands:
+   - Movement (n, s, e, w)
+   - Combat (attack, flee, status)
+   - Inventory management (inventory, equip, unequip)
+   - Communication (say)
+   - Information (look, help, stats)
+   - DM interaction (dm <question>)
+
+3. Zones:
+   - Qeynos
+   - Blackburrow
+   - Qeynos Hills
+   - Qeynos Catacombs
+
+## Top 5 Essential Files for Project Knowledge
+1. `src/mud_llm_eq/server.py` - Core server functionality and command handling
+2. `src/mud_llm_eq/models/world.py` - World state management and game logic
+3. `src/mud_llm_eq/models/combat.py` - Combat system
+4. `src/mud_llm_eq/data/game_data.py` - Game content definitions
+5. `src/mud_llm_eq/models/character.py` - Character system
+
+## Needed Features for Full MUD Implementation
+
+### 1. Character System
+- [ ] Character persistence (database storage)
+- [ ] Experience and leveling system
+- [ ] Class-specific abilities and spells
+- [ ] Character stats (STR, DEX, etc.)
+- [ ] Character skills and progression
+- [ ] Bind points and death penalties
+- [ ] Character customization options
+
+### 2. Combat System
+- [ ] Class-specific combat abilities
+- [ ] Spell casting system
+- [ ] Combat rounds with initiative
+- [ ] Area of effect abilities
+- [ ] Combat status effects (stun, poison, etc.)
+- [ ] Group combat support
+- [ ] PvP system (optional)
+
+### 3. World Content
+- [ ] More zones (at least 20 initial areas)
+- [ ] Zone connections and world map
+- [ ] Environmental effects
+- [ ] Day/night cycle
+- [ ] Weather system
+- [ ] Zone-specific events
+
+### 4. NPCs and AI
+- [ ] NPC pathfinding and movement
+- [ ] NPC conversations and quests
+- [ ] NPC factions and relationships
+- [ ] Merchant NPCs and economy
+- [ ] NPC spawning system
+- [ ] NPC AI behaviors
+
+### 5. Item System
+- [ ] Complete item database
+- [ ] Item attributes and effects
+- [ ] Inventory management
+- [ ] Equipment slots and restrictions
+- [ ] Item durability and repair
+- [ ] Crafting system
+- [ ] Trade system
+
+### 6. Quest System
+- [ ] Quest tracking
+- [ ] Quest rewards
+- [ ] Quest chains
+- [ ] Quest requirements
+- [ ] Quest dialogue
+
+### 7. Social Features
+- [ ] Chat channels (say, shout, tell)
+- [ ] Group system
+- [ ] Guild system
+- [ ] Friends list
+- [ ] Trading between players
+- [ ] Emotes and social actions
+
+### 8. Economy
+- [ ] Currency system
+- [ ] Player trading
+- [ ] NPC vendors
+- [ ] Auction house
+- [ ] Bank system
+
+### 9. Administration
+- [ ] Admin commands
+- [ ] Moderation tools
+- [ ] Logging system
+- [ ] Anti-cheat measures
+- [ ] Backup system
+
+### 10. Technical Improvements
+- [ ] Database integration (PostgreSQL/MongoDB)
+- [ ] Proper authentication system
+- [ ] Rate limiting
+- [ ] Connection pooling
+- [ ] Load balancing support
+- [ ] Automated testing
+- [ ] CI/CD pipeline
+
+## Next Steps Priority List
+1. Implement persistent storage for characters and world state
+2. Complete the combat system with abilities and spells
+3. Add more zones and NPCs
+4. Implement the quest system
+5. Add the full item system with equipment effects
+
+## Development Guidelines
+1. Use typing for all new code
+2. Include docstrings for all classes and methods
+3. Add unit tests for new features
+4. Follow PEP 8 style guidelines
+5. Keep the LLM integration modular and optional

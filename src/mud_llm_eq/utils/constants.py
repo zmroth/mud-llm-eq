@@ -11,9 +11,16 @@ CLASSES = [
 ]
 
 HELP_TEXT = """Available commands:
-- say <message>: Speak to others in your location
-- look: Examine your surroundings
-- n/north, s/south, e/east, w/west: Move in a direction
-- help: Show this help message
-- who: List online players
-- dm <message>: Ask the Dungeon Master a question"""
+    - say <message>: Speak to others in your location
+    - look: Examine your surroundings
+    - n/north, s/south, e/east, w/west: Move in a direction
+    - inventory (or i): View your inventory and equipment
+    - equip <item>: Equip an item from your inventory
+    - unequip <slot>: Unequip an item
+    - attack <target>: Attack an NPC
+    - status: Check your combat status
+    - flee: Try to flee from combat
+    - stats: View your character stats
+    - help: Show this help message
+    - who: List online players
+    - dm <message>: Ask the Dungeon Master a question"""

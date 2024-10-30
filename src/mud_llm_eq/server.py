@@ -4,6 +4,7 @@ import json
 from typing import Dict
 import os
 from dotenv import load_dotenv
+import random
 
 print("Starting to load server...")  # Debug print 1
 
@@ -91,136 +92,213 @@ class MUDServer:
         await self.send_location_info(websocket, character.location)
 
     async def handle_command(self, websocket, message):
-            try:
-                character = self.world.characters[websocket]
-                command = message.lower().split()
+        try:
+            character = self.world.characters[websocket]
+            command = message.lower().split()
+            
+            if not command:
+                return
                 
-                if not command:
+            if command[0] == "say":
+                content = " ".join(command[1:])
+                await self.broadcast_to_location(
+                    character.location,
+                    f"{character.name} says: {content}"
+                )
+                
+            elif command[0] == "status":
+                if character.combat_target:
+                    await self.send_combat_status(websocket, character)
+                else:
+                    await websocket.send(json.dumps({
+                        "type": "info",
+                        "content": f"Your HP: {character.hp}/{character.max_hp}\nYou are not in combat."
+                    }))
+                    
+            elif command[0] == "flee" and character.combat_target:
+                # 50% chance to flee successfully
+                if random.random() > 0.5:
+                    character.combat_target = None
+                    await websocket.send(json.dumps({
+                        "type": "combat",
+                        "content": "You flee from combat!"
+                    }))
+                else:
+                    await websocket.send(json.dumps({
+                        "type": "combat",
+                        "content": "You fail to flee!"
+                    }))
+                            
+            elif command[0] == "look":
+                await self.send_location_info(websocket, character.location)
+                
+            elif command[0] in ["n", "north", "s", "south", "e", "east", "w", "west"]:
+                # Don't allow movement during combat
+                if character.combat_target:
+                    await websocket.send(json.dumps({
+                        "type": "error",
+                        "content": "You can't flee while in combat!"
+                    }))
                     return
-                    
-                if command[0] == "say":
-                    content = " ".join(command[1:])
-                    await self.broadcast_to_location(
-                        character.location,
-                        f"{character.name} says: {content}"
-                    )
-                    
-                elif command[0] == "look":
-                    await self.send_location_info(websocket, character.location)
-                    
-                elif command[0] in ["n", "north", "s", "south", "e", "east", "w", "west"]:
-                    # Don't allow movement during combat
+                await self.handle_movement(websocket, command[0])
+                
+            elif command[0] == "inventory" or command[0] == "i":
+                inv_display = character.get_inventory_display(self.world.items)
+                equip_display = character.get_equipment_display(self.world.items)
+                await websocket.send(json.dumps({
+                    "type": "info",
+                    "content": f"\n{inv_display}\n\n{equip_display}"
+                }))
+                
+            elif command[0] == "equip" and len(command) > 1:
+                item_name = " ".join(command[1:])
+                # Find item in inventory
+                for item_id in character.inventory:
+                    if self.world.items[item_id]["name"].lower() == item_name.lower():
+                        success, msg = character.equip_item(item_id, self.world.items[item_id])
+                        await websocket.send(json.dumps({
+                            "type": "info" if success else "error",
+                            "content": msg
+                        }))
+                        return
+                await websocket.send(json.dumps({
+                    "type": "error",
+                    "content": "You don't have that item."
+                }))
+                
+            elif command[0] == "unequip" and len(command) > 1:
+                slot = command[1].lower()
+                success, msg = character.unequip_item(slot)
+                await websocket.send(json.dumps({
+                    "type": "info" if success else "error",
+                    "content": msg
+                }))
+                
+            elif command[0] == "attack" and len(command) > 1:
+                target_name = " ".join(command[1:]).lower()
+                location = self.world.locations[character.location]
+                found_target = False  # Initialize the variable here
+                
+                try:
+                    # Check if already in combat
                     if character.combat_target:
                         await websocket.send(json.dumps({
                             "type": "error",
-                            "content": "You can't flee while in combat!"
+                            "content": "You are already in combat!"
                         }))
                         return
-                    await self.handle_movement(websocket, command[0])
                     
-                elif command[0] == "inventory" or command[0] == "i":
-                    inv_display = character.get_inventory_display(self.world.items)
-                    equip_display = character.get_equipment_display(self.world.items)
-                    await websocket.send(json.dumps({
-                        "type": "info",
-                        "content": f"\n{inv_display}\n\n{equip_display}"
-                    }))
-                    
-                elif command[0] == "equip" and len(command) > 1:
-                    item_name = " ".join(command[1:])
-                    # Find item in inventory
-                    for item_id in character.inventory:
-                        if self.world.items[item_id]["name"].lower() == item_name.lower():
-                            success, msg = character.equip_item(item_id, self.world.items[item_id])
-                            await websocket.send(json.dumps({
-                                "type": "info" if success else "error",
-                                "content": msg
-                            }))
-                            return
-                    await websocket.send(json.dumps({
-                        "type": "error",
-                        "content": "You don't have that item."
-                    }))
-                    
-                elif command[0] == "unequip" and len(command) > 1:
-                    slot = command[1].lower()
-                    success, msg = character.unequip_item(slot)
-                    await websocket.send(json.dumps({
-                        "type": "info" if success else "error",
-                        "content": msg
-                    }))
-                    
-                elif command[0] == "attack" and len(command) > 1:
-                    target_name = " ".join(command[1:]).lower()
-                    # Check for NPC target
-                    location = self.world.locations[character.location]
-                    found_target = False
-                    
+                    # Look for target in current location
                     for npc_id in location.npcs:
                         npc = self.world.npcs[npc_id]
-                        # Compare lowercase versions of names
                         if npc.name.lower() == target_name:
-                            print(f"Debug: Found matching NPC: {npc.name}")  # Debug print
+                            print(f"Debug: Found matching NPC: {npc.name}")
+                            
+                            # Send immediate feedback to player
+                            await websocket.send(json.dumps({
+                                "type": "combat",
+                                "content": f"You begin attacking {npc.name}!"
+                            }))
+                            
+                            # Start combat
                             success, msg = await self.world.combat_system.initiate_combat(character, npc)
                             if success:
                                 character.combat_target = npc_id
-                            await websocket.send(json.dumps({
-                                "type": "combat" if success else "error",
-                                "content": msg
-                            }))
+                                # Send combat status
+                                await websocket.send(json.dumps({
+                                    "type": "combat",
+                                    "content": f"Combat Started!\nYour HP: {character.hp}/{character.max_hp}\n{npc.name} HP: {npc.hp}/{npc.max_hp}"
+                                }))
+                            else:
+                                await websocket.send(json.dumps({
+                                    "type": "error",
+                                    "content": msg
+                                }))
                             found_target = True
                             break
 
                     if not found_target:
-                        print(f"Debug: No NPC found matching '{target_name}'")  # Debug print
-                        print(f"Debug: Available NPCs: {[self.world.npcs[npc_id].name for npc_id in location.npcs]}")  # Debug print
+                        print(f"Debug: No NPC found matching '{target_name}'")
+                        print(f"Debug: Available NPCs: {[self.world.npcs[npc_id].name for npc_id in location.npcs]}")
                         await websocket.send(json.dumps({
                             "type": "error",
                             "content": f"You don't see '{target_name}' here."
                         }))
-                    
-                elif command[0] == "stats":
-                    stats = (
-                        f"Name: {character.name} ({character.race} {character.class_type})\n"
-                        f"Level: {character.level}\n"
-                        f"HP: {character.hp}/{character.max_hp}\n"
-                        f"Mana: {character.mana}/{character.max_mana}\n"
-                        f"\nCombat Stats:\n"
-                        f"Attack: {character.combat_stats.attack}\n"
-                        f"Defense: {character.combat_stats.defense}\n"
-                        f"Accuracy: {character.combat_stats.accuracy}\n"
-                        f"Evasion: {character.combat_stats.evasion}"
-                    )
+                        
+                except Exception as e:
+                    print(f"Error in attack command: {str(e)}")
                     await websocket.send(json.dumps({
-                        "type": "info",
-                        "content": stats
+                        "type": "error",
+                        "content": "Error initiating combat."
                     }))
                     
-                elif command[0] == "help":
-                    help_text = """Available commands:
-                    - say <message>: Speak to others in your location
-                    - look: Examine your surroundings
-                    - n/north, s/south, e/east, w/west: Move in a direction
-                    - inventory (or i): View your inventory and equipment
-                    - equip <item>: Equip an item from your inventory
-                    - unequip <slot>: Unequip an item
-                    - attack <target>: Attack an NPC
-                    - stats: View your character stats
-                    - help: Show this help message
-                    - who: List online players
-                    - dm <message>: Ask the Dungeon Master a question"""
-                    await websocket.send(json.dumps({
-                        "type": "system",
-                        "content": help_text
-                    }))
-                    
-            except Exception as e:
-                print(f"Error handling command: {str(e)}")  # Debug print
-                import traceback
-                traceback.print_exc()  # This will print the full error traceback
+            elif command[0] == "stats":
+                stats = (
+                    f"Name: {character.name} ({character.race} {character.class_type})\n"
+                    f"Level: {character.level}\n"
+                    f"HP: {character.hp}/{character.max_hp}\n"
+                    f"Mana: {character.mana}/{character.max_mana}\n"
+                    f"\nCombat Stats:\n"
+                    f"Attack: {character.combat_stats.attack}\n"
+                    f"Defense: {character.combat_stats.defense}\n"
+                    f"Accuracy: {character.combat_stats.accuracy}\n"
+                    f"Evasion: {character.combat_stats.evasion}"
+                )
                 await websocket.send(json.dumps({
-                    "type": "error",
-                    "content": f"Error processing command: {str(e)}"
+                    "type": "info",
+                    "content": stats
+                }))
+                
+            elif command[0] == "help":
+                help_text = """Available commands:
+                - say <message>: Speak to others in your location
+                - look: Examine your surroundings
+                - n/north, s/south, e/east, w/west: Move in a direction
+                - inventory (or i): View your inventory and equipment
+                - equip <item>: Equip an item from your inventory
+                - unequip <slot>: Unequip an item
+                - attack <target>: Attack an NPC
+                - status: Check combat status
+                - flee: Try to flee from combat
+                - stats: View your character stats
+                - help: Show this help message
+                - who: List online players
+                - dm <message>: Ask the Dungeon Master a question"""
+                await websocket.send(json.dumps({
+                    "type": "system",
+                    "content": help_text
+                }))
+
+        except Exception as e:
+            print(f"Error handling command: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            await websocket.send(json.dumps({
+                "type": "error",
+                "content": f"Error processing command: {str(e)}"
+            }))
+
+    async def send_combat_message(self, target, message):
+        """Send combat messages to a target"""
+        try:
+            # Find the websocket for the target if it's a player
+            for websocket, char in self.world.characters.items():
+                if char == target:
+                    print(f"Debug: Sending combat message: {message}")  # Debug print
+                    await websocket.send(json.dumps(message))
+                    break
+        except Exception as e:
+            print(f"Error sending combat message: {str(e)}")
+
+    # Add a new method to check combat status
+    async def send_combat_status(self, websocket, character):
+        """Send current combat status to the player"""
+        if character.combat_target:
+            npc = self.world.npcs.get(character.combat_target)
+            if npc:
+                await websocket.send(json.dumps({
+                    "type": "combat",
+                    "content": f"Combat Status:\nYour HP: {character.hp}/{character.max_hp}\n{npc.name} HP: {npc.hp}/{npc.max_hp}"
                 }))
 
     async def handle_movement(self, websocket, direction):

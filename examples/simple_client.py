@@ -27,6 +27,8 @@ async def receive_messages(websocket):
                 print(f"\n{data['content']}")
             elif data["type"] == "error":
                 print(f"\nError: {data['content']}")
+            else:
+                print(f"\n{data['content']}")
     except websockets.exceptions.ConnectionClosed:
         print("\nDisconnected from server")
 

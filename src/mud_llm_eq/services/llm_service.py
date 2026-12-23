@@ -1,12 +1,13 @@
 import aiohttp
 import json
+import os
 from typing import Optional
 
 class LLMDungeonMaster:
     def __init__(self, api_key: str):
         self.api_key = api_key
         self.base_url = "https://openrouter.ai/api/v1/chat/completions"
-        self.model = "anthropic/claude-3-sonnet"
+        self.model = os.getenv("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5")
         
         self.context = """You are an expert Dungeon Master in the world of EverQuest (EQ).
         Respond in character as an all-knowing guide to Norrath, the world of EverQuest.
@@ -17,6 +18,9 @@ class LLMDungeonMaster:
         End each response with a relevant gameplay tip or piece of wisdom."""
 
     async def get_response(self, prompt: str) -> Optional[str]:
+        if not self.api_key:
+            return "The Dungeon Master is asleep. Set OPENROUTER_API_KEY to wake them."
+
         try:
             headers = {
                 "Authorization": f"Bearer {self.api_key}",
@@ -33,12 +37,7 @@ class LLMDungeonMaster:
             data = {
                 "model": self.model,
                 "messages": messages,
-                # Adjusted parameters for better responses
-                "temperature": 0.7,
-                "max_tokens": 300,  # Increased to allow for complete responses
-                "top_p": 0.9,
-                "frequency_penalty": 0.3,
-                "presence_penalty": 0.3
+                "max_tokens": 1000
             }
             
             async with aiohttp.ClientSession() as session:

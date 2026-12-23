@@ -39,7 +39,7 @@ class MUDServer:
                 await websocket.send(json.dumps(message))
                 break
         
-    async def handle_connection(self, websocket, path):
+    async def handle_connection(self, websocket):
         try:
             # Initial character creation/login
             await self.handle_login(websocket)
@@ -269,6 +269,31 @@ class MUDServer:
                     "content": help_text
                 }))
 
+            elif command[0] == "who":
+                players = [
+                    f"- {c.name} the {c.race} {c.class_type} ({c.location})"
+                    for c in self.world.characters.values()
+                ]
+                await websocket.send(json.dumps({
+                    "type": "info",
+                    "content": "Players in Norrath:\n" + "\n".join(players)
+                }))
+
+            elif command[0] == "dm":
+                if len(command) > 1:
+                    # Use the original message, since command is lowercased
+                    prompt = message.strip().split(maxsplit=1)[1]
+                    response = await self.dm.get_response(prompt)
+                    await self.broadcast_to_location(
+                        character.location,
+                        f"{character.name} asks the Dungeon Master: {prompt}\n{response}"
+                    )
+                else:
+                    await websocket.send(json.dumps({
+                        "type": "error",
+                        "content": "What would you like to ask the Dungeon Master?"
+                    }))
+
         except Exception as e:
             print(f"Error handling command: {str(e)}")
             import traceback
@@ -367,14 +392,14 @@ class MUDServer:
 
     async def handle_disconnect(self, websocket):
         if websocket in self.world.characters:
-            character = self.world.characters[websocket]
+            # Remove the player first, so we don't broadcast to a closed connection
+            character = self.world.characters.pop(websocket)
             location = self.world.locations[character.location]
             location.characters.remove(character.name)
             await self.broadcast_to_location(
                 character.location,
                 f"{character.name} has left Norrath."
             )
-            del self.world.characters[websocket]
 
 async def main(host: str = "localhost", port: int = 8765):
     print("Starting main server function...")  # Debug print 6

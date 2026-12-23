@@ -1,7 +1,7 @@
 import asyncio
 import os
 from dotenv import load_dotenv
-from mud_llm_eq.services.llm_service import LLMDungeonMaster
+from src.mud_llm_eq.services.llm_service import LLMDungeonMaster
 
 async def test_llm():
     load_dotenv()
